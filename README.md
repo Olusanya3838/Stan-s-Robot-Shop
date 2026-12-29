@@ -1,128 +1,264 @@
-# Three Tier Architecture Deployment on AWS EKS
+# Three Tier Architecture Deployment on Azure EKS
 
-Stan's Robot Shop is a sample microservice application you can use as a sandbox to test and learn containerised application orchestration and monitoring techniques. It is not intended to be a comprehensive reference example of how to write a microservices application, although you will better understand some of those concepts by playing with Stan's Robot Shop. To be clear, the error handling is patchy and there is not any security built into the application.
+## Project Overview--Stan's Robot Shop on Azure Kubernetes Service (AKS
 
-You can get more detailed information from my [blog post](https://www.instana.com/blog/stans-robot-shop-sample-microservice-application/) about this sample microservice application.
+This project demonstrates the deployment of **Stan's Robot Shop**, a microservices-based application, on Microsoft Azure Kubernetes Service (AKS).
 
-This sample microservice application has been built using these technologies:
-- NodeJS ([Express](http://expressjs.com/))
-- Java ([Spring Boot](https://spring.io/))
-- Python ([Flask](http://flask.pocoo.org))
-- Golang
-- PHP (Apache)
+The application is deployed using Helm charts to simplify Kubernetes resource management. Azure Application Gateway Ingress is used to provide external access to the application.
+
+The project explores container orchestration, Kubernetes deployments, Helm package management, ingress configuration, and application accessibility in Azure.
+
+## Technologies Used
+
+- Microsoft Azure
+- Azure Kubernetes Service (AKS)
+- Kubernetes
+- Helm
+- Azure Application Gateway Ingress Controller
+- YAML
+- Git
+- GitHub
+- PowerShell
+
+## Project Architecture
+
+The application consists of multiple microservices deployed within a Kubernetes cluster.
+
+The main application components include:
+
+- Web
+- Cart
+- Catalogue
+- User
+- Payment
+- Shipping
+- Dispatch
+- Ratings
 - MongoDB
+- MySQL
 - Redis
-- MySQL ([Maxmind](http://www.maxmind.com) data)
 - RabbitMQ
-- Nginx
-- AngularJS (1.x)
 
-The various services in the sample application already include all required Instana components installed and configured. The Instana components provide automatic instrumentation for complete end to end [tracing](https://docs.instana.io/core_concepts/tracing/), as well as complete visibility into time series metrics for all the technologies.
+### Deployment Flow
 
-To see the application performance results in the Instana dashboard, you will first need an Instana account. Don't worry a [trial account](https://instana.com/trial?utm_source=github&utm_medium=robot_shop) is free.
-
-## Build from Source
-To optionally build from source (you will need a newish version of Docker to do this) use Docker Compose. Optionally edit the `.env` file to specify an alternative image registry and version tag; see the official [documentation](https://docs.docker.com/compose/env-file/) for more information.
-
-To download the tracing module for Nginx, it needs a valid Instana agent key. Set this in the environment before starting the build.
-
-```shell
-$ export INSTANA_AGENT_KEY="<your agent key>"
+```text
+                Users
+                  |
+                  v
+       Azure Application Gateway
+                  |
+                  v
+             Ingress
+                  |
+                  v
+        Azure Kubernetes Service
+                  |
+          robot-shop namespace
+                  |
+     +------------+-------------+
+     |            |             |
+     v            v             v
+    Web          Cart       Catalogue
+     |            |             |
+     +------------+-------------+
+                  |
+           Other Microservices
+                  |
+       Databases and Messaging
 ```
 
-Now build all the images.
+## Azure Infrastructure
 
-```shell
-$ docker-compose build
+| Component            | Configuration             |
+| -------------------- | ------------------------- |
+| Resource Group       | azurecicd                 |
+| Azure Region         | South Africa North        |
+| AKS Cluster          | three-tier                |
+| Kubernetes Namespace | robot-shop                |
+| Kubernetes Version   | 1.36.6                    |
+| Helm Version         | 4.3.2                     |
+| Ingress Class        | azure-application-gateway |
+
+## Project Directory Structure
+
+```text
+Stan-s-Robot-Shop/
+│
+├── AKS/
+│   └── helm/
+│       ├── Chart.yaml
+│       ├── values.yaml
+│       ├── ingress.yaml
+│       ├── README.md
+│       │
+│       └── templates/
+│           ├── cart-deployment.yaml
+│           ├── cart-service.yaml
+│           ├── catalogue-deployment.yaml
+│           ├── catalogue-service.yaml
+│           ├── dispatch-deployment.yaml
+│           ├── mongodb-deployment.yaml
+│           ├── mysql-deployment.yaml
+│           ├── payment-deployment.yaml
+│           ├── rabbitmq-deployment.yaml
+│           ├── ratings-deployment.yaml
+│           ├── redis-statefulset.yaml
+│           ├── shipping-deployment.yaml
+│           ├── user-deployment.yaml
+│           ├── web-deployment.yaml
+│           └── web-service.yaml
+│
+└── README.md
 ```
 
-If you modified the `.env` file and changed the image registry, you need to push the images to that registry
+## Deployment Process
 
-```shell
-$ docker-compose push
+### 1. Connect to the AKS Cluster
+
+Retrieve the Kubernetes credentials:
+
+```powershell
+az aks get-credentials --resource-group azurecicd --name three-tier --overwrite-existing
 ```
 
-## Run Locally
-You can run it locally for testing.
+Verify the cluster connection:
 
-If you did not build from source, don't worry all the images are on Docker Hub. Just pull down those images first using:
-
-```shell
-$ docker-compose pull
+```powershell
+kubectl get nodes
 ```
 
-Fire up Stan's Robot Shop with:
+### 2. Create the Kubernetes Namespace
 
-```shell
-$ docker-compose up
+```powershell
+kubectl create namespace robot-shop
 ```
 
-If you want to fire up some load as well:
+Verify:
 
-```shell
-$ docker-compose -f docker-compose.yaml -f docker-compose-load.yaml up
+```powershell
+kubectl get namespaces
 ```
 
-If you are running it locally on a Linux host you can also run the Instana [agent](https://docs.instana.io/quick_start/agent_setup/container/docker/) locally, unfortunately the agent is currently not supported on Mac.
+### 3. Validate the Helm Chart
 
-There is also only limited support on ARM architectures at the moment.
+Navigate to the Helm chart directory:
 
-## Marathon / DCOS
-
-The manifests for robotshop are in the *DCOS/* directory. These manifests were built using a fresh install of DCOS 1.11.0. They should work on a vanilla HA or single instance install.
-
-You may install Instana via the DCOS package manager, instructions are here: https://github.com/dcos/examples/tree/master/instana-agent/1.9
-
-## Kubernetes
-You can run Kubernetes locally using [minikube](https://github.com/kubernetes/minikube) or on one of the many cloud providers.
-
-The Docker container images are all available on [Docker Hub](https://hub.docker.com/u/robotshop/).
-
-Install Stan's Robot Shop to your Kubernetes cluster using the [Helm](K8s/helm/README.md) chart.
-
-To deploy the Instana agent to Kubernetes, just use the [helm](https://github.com/instana/helm-charts) chart.
-
-## Accessing the Store
-If you are running the store locally via *docker-compose up* then, the store front is available on localhost port 8080 [http://localhost:8080](http://localhost:8080/)
-
-If you are running the store on Kubernetes via minikube then, find the IP address of Minikube and the Node Port of the web service.
-
-```shell
-$ minikube ip
-$ kubectl get svc web
+```powershell
+cd AKS/helm
 ```
 
-If you are using a cloud Kubernetes / Openshift / Mesosphere then it will be available on the load balancer of that system.
+Validate the chart:
 
-## Load Generation
-A separate load generation utility is provided in the `load-gen` directory. This is not automatically run when the application is started. The load generator is built with Python and [Locust](https://locust.io). The `build.sh` script builds the Docker image, optionally taking *push* as the first argument to also push the image to the registry. The registry and tag settings are loaded from the `.env` file in the parent directory. The script `load-gen.sh` runs the image, it takes a number of command line arguments. You could run the container inside an orchestration system (K8s) as well if you want to, an example descriptor is provided in K8s directory. For End-user Monitoring ,load is not automatically generated but by navigating through the Robotshop from the browser .For more details see the [README](load-gen/README.md) in the load-gen directory.  
-
-## Website Monitoring / End-User Monitoring
-
-### Docker Compose
-
-To enable Website Monioring / End-User Monitoring (EUM) see the official [documentation](https://docs.instana.io/website_monitoring/) for how to create a configuration. There is no need to inject the JavaScript fragment into the page, this will be handled automatically. Just make a note of the unique key and set the environment variable `INSTANA_EUM_KEY` and `INSTANA_EUM_REPORTING_URL` for the web image within `docker-compose.yaml`.
-
-### Kubernetes
-
-The Helm chart for installing Stan's Robot Shop supports setting the key and endpoint url required for website monitoring, see the [README](K8s/helm/README.md).
-
-## Prometheus
-
-The cart and payment services both have Prometheus metric endpoints. These are accessible on `/metrics`. The cart service provides:
-
-* Counter of the number of items added to the cart
-
-The payment services provides:
-
-* Counter of the number of items perchased
-* Histogram of the total number of items in each cart
-* Histogram of the total value of each cart
-
-To test the metrics use:
-
-```shell
-$ curl http://<host>:8080/api/cart/metrics
-$ curl http://<host>:8080/api/payment/metrics
+```powershell
+helm lint .
 ```
 
+Render the Kubernetes manifests:
+
+```powershell
+helm template robot-shop . -n robot-shop
+```
+
+### 4. Deploy the Application Using Helm
+
+```powershell
+helm install robot-shop --namespace robot-shop .
+```
+
+Verify the Helm release:
+
+```powershell
+helm list -n robot-shop
+```
+
+### 5. Configure Ingress
+
+Apply the ingress configuration:
+
+```powershell
+kubectl apply -f ingress.yaml -n robot-shop
+```
+
+Check the ingress resource:
+
+```powershell
+kubectl get ingress -n robot-shop
+```
+
+### 6. Verify the Ingress Controller
+
+Check the ingress-related pods:
+
+```powershell
+kubectl get pods -n kube-system
+```
+
+Inspect the Application Gateway Ingress Controller deployment:
+
+```powershell
+kubectl edit deployment ingress-appgw-deployment -n kube-system
+```
+
+### 7. Verify the Application
+
+Check the application pods:
+
+```powershell
+kubectl get pods -n robot-shop
+```
+
+Check the services:
+
+```powershell
+kubectl get services -n robot-shop
+```
+
+Check ingress:
+
+```powershell
+kubectl get ingress -n robot-shop
+```
+
+The application was successfully deployed and confirmed accessible through its configured ingress endpoint.
+
+## Key Learning Outcomes
+
+Through this project, I gained practical experience in:
+
+- Deploying a microservices application on Azure Kubernetes Service.
+- Managing Kubernetes workloads and namespaces.
+- Using Helm charts to deploy and manage application components.
+- Working with Kubernetes Deployments, Services and StatefulSets.
+- Configuring ingress resources for external application access.
+- Working with Azure Application Gateway Ingress Controller.
+- Troubleshooting Kubernetes and ingress-related configurations.
+- Managing project source code using Git and GitHub.
+
+## Challenges and Troubleshooting
+
+During the implementation, I worked through issues involving:
+
+- Azure Kubernetes Service node configuration and VM size selection.
+- Kubernetes namespace management.
+- Helm installation and chart validation.
+- Ingress resource configuration.
+- Locating and inspecting ingress controller resources.
+- Verifying application availability through the ingress endpoint.
+
+These troubleshooting exercises helped strengthen my understanding of deploying and managing microservices in a cloud-based Kubernetes environment.
+
+## Project Status
+
+**Deployment: Successful**
+
+The Robot Shop application is running on Azure Kubernetes Service and is accessible through the configured ingress.
+<img width="1320" height="698" alt="image" src="https://github.com/user-attachments/assets/cbe0da6a-4fbb-4da6-a0a5-577616b9c6c6" />
+
+
+## Repository
+
+GitHub: [https://github.com/Olusanya3838/Stan-s-Robot-Shop](https://github.com/Olusanya3838/Stan-s-Robot-Shop)
+
+---
+
+*This project is part of my hands-on learning journey in Cloud Engineering, DevOps, Kubernetes and container orchestration.i&#x20;*
