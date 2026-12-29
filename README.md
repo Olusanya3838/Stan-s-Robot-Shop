@@ -252,7 +252,9 @@ These troubleshooting exercises helped strengthen my understanding of deploying 
 **Deployment: Successful**
 
 The Robot Shop application is running on Azure Kubernetes Service and is accessible through the configured ingress.
-<img width="1320" height="698" alt="image" src="https://github.com/user-attachments/assets/cbe0da6a-4fbb-4da6-a0a5-577616b9c6c6" />
+<img width="988" height="58" alt="robot-shop7" src="https://github.com/user-attachments/assets/ca69ca9e-4931-47ae-af4d-523dc0441c90" />
+
+img width="1320" height="698" alt="image" src="https://github.com/user-attachments/assets/cbe0da6a-4fbb-4da6-a0a5-577616b9c6c6" />
 
 
 ## Repository
